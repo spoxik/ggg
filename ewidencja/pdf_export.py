@@ -17,36 +17,61 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table,
                                 TableStyle)
 
-from .db import KIND_LABELS, fmt_date, record_status
+from .db import fmt_amount, fmt_date, format_account, record_status
+from .kinds import GENERIC_LABELS, KIND_LABELS, KINDS
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp"}
 
-# (klucz, etykieta, funkcja zwracająca tekst)
+# (klucz, etykieta ogólna, funkcja zwracająca tekst)
 FIELDS = [
-    ("kind", "Rodzaj", lambda r: KIND_LABELS.get(r["kind"], r["kind"])),
+    ("kind", "Rodzaj wpisu", lambda r: KIND_LABELS.get(r["kind"], r["kind"])),
     ("employee", "Pracownik", lambda r: r["employee_name"] or ""),
-    ("position", "Stanowisko", lambda r: r["employee_position"] or ""),
+    ("position", "Stanowisko (kartoteka)", lambda r: r["employee_position"] or ""),
     ("department", "Dział", lambda r: r["employee_department"] or ""),
     ("vehicle", "Pojazd", lambda r: r["vehicle_name"] or ""),
-    ("type", "Rodzaj / nazwa", lambda r: r["type"]),
-    ("category", "Kategoria / zakres", lambda r: r["category"]),
-    ("number", "Numer dokumentu", lambda r: r["number"]),
-    ("issuer", "Wystawca", lambda r: r["issuer"]),
-    ("issue_date", "Data wydania / wykonania", lambda r: fmt_date(r["issue_date"])),
-    ("expiry_date", "Ważne do", lambda r: fmt_date(r["expiry_date"]) or "bezterminowo"),
+    ("type", GENERIC_LABELS["type"], lambda r: r["type"]),
+    ("recipient", GENERIC_LABELS["recipient"], lambda r: r["recipient"]),
+    ("account", GENERIC_LABELS["account"], lambda r: format_account(r["account"])),
+    ("amount", GENERIC_LABELS["amount"], lambda r: fmt_amount(r["amount"])),
+    ("category", GENERIC_LABELS["category"], lambda r: r["category"]),
+    ("extra", GENERIC_LABELS["extra"], lambda r: r["extra"]),
+    ("number", GENERIC_LABELS["number"], lambda r: r["number"]),
+    ("issuer", GENERIC_LABELS["issuer"], lambda r: r["issuer"]),
+    ("issue_date", GENERIC_LABELS["issue_date"], lambda r: fmt_date(r["issue_date"])),
+    ("start_date", GENERIC_LABELS["start_date"], lambda r: fmt_date(r["start_date"])),
+    ("expiry_date", GENERIC_LABELS["expiry_date"],
+     lambda r: fmt_date(r["expiry_date"]) or (KINDS[r["kind"]].no_expiry_text if r["kind"] in KINDS else "")),
+    ("paid_date", GENERIC_LABELS["paid_date"], lambda r: fmt_date(r["paid_date"])),
     ("status", "Status", lambda r: record_status(r).label),
     ("reminder", "Przypomnienie", lambda r: _reminder_text(r)),
     ("notes", "Uwagi", lambda r: r["notes"]),
     ("attachments", "Liczba skanów", lambda r: str(r["attachment_count"])),
 ]
-FIELD_LABELS = {k: lbl for k, lbl, _ in FIELDS}
 FIELD_GETTERS = {k: g for k, _, g in FIELDS}
+RECORD_FIELD_KEYS = set(GENERIC_LABELS)
 
-DEFAULT_FIELDS = {
-    "przeglad": ["vehicle", "type", "number", "issuer", "issue_date", "expiry_date", "status"],
-    "badanie": ["employee", "position", "type", "issuer", "issue_date", "expiry_date", "status"],
-    "uprawnienie": ["employee", "type", "category", "number", "issuer", "issue_date", "expiry_date", "status"],
-}
+
+def field_label(key: str, kind: str | None = None) -> str:
+    if kind in KINDS and key in RECORD_FIELD_KEYS:
+        return KINDS[kind].label_for(key).rstrip(" *")
+    return next(lbl for k, lbl, _ in FIELDS if k == key)
+
+
+def fields_for_kind(kind: str | None) -> list[str]:
+    """Pola dostępne do eksportu dla danego rodzaju (None = wszystkie)."""
+    if kind not in KINDS:
+        return [k for k, _, _ in FIELDS]
+    kd = KINDS[kind]
+    out = ["employee", "position", "department"] if kd.owner == "employee" else \
+        ["vehicle"] if kd.owner == "vehicle" else ["employee", "vehicle"]
+    out += kd.field_keys()
+    return out + ["status", "reminder", "notes", "attachments"]
+
+
+def default_fields(kind: str | None) -> list[str]:
+    if kind in KINDS:
+        return KINDS[kind].pdf_defaults
+    return ["kind", "employee", "vehicle", "type", "category", "number", "expiry_date", "status"]
 
 
 def _reminder_text(r) -> str:
@@ -92,10 +117,12 @@ STATUS_COLORS = {
     "ok": colors.HexColor("#d4edda"),
     "none": colors.HexColor("#e2e3e5"),
     "archived": colors.HexColor("#e2e3e5"),
+    "open": colors.HexColor("#e7f1ff"),
+    "paid": colors.HexColor("#eef7ee"),
 }
 
 
-def export_pdf(path: str, records, fields: list[str], *, db=None, title: str = "Zestawienie",
+def export_pdf(path: str, records, fields: list[str], *, db=None, title: str = "Zestawienie", kind: str | None = None,
                layout: str = "table", include_scans: bool = False, company: str = "",
                landscape_mode: bool | None = None, color_status: bool = True) -> None:
     """layout: 'table' – tabela zbiorcza, 'cards' – osobna karta dla każdego wpisu."""
@@ -139,7 +166,7 @@ def export_pdf(path: str, records, fields: list[str], *, db=None, title: str = "
     pdf_scans: list[tuple[str, Path]] = []
 
     if layout == "table":
-        header = [Paragraph("Lp.", s_head)] + [Paragraph(esc(FIELD_LABELS[f]), s_head) for f in fields]
+        header = [Paragraph("Lp.", s_head)] + [Paragraph(esc(field_label(f, kind)), s_head) for f in fields]
         data = [header]
         for i, r in enumerate(records, 1):
             data.append([Paragraph(str(i), s_cell)] +
@@ -147,10 +174,26 @@ def export_pdf(path: str, records, fields: list[str], *, db=None, title: str = "
         lp_w = 11 * mm
         wmap = {"notes": 2.4, "type": 2.4, "employee": 1.8, "vehicle": 2.0, "category": 1.6, "status": 1.7,
                 "issue_date": 1.25, "expiry_date": 1.35, "number": 1.4, "issuer": 1.4, "reminder": 1.3,
-                "kind": 1.4, "position": 1.4, "department": 1.2, "attachments": 0.8}
+                "kind": 1.4, "position": 1.4, "department": 1.2, "attachments": 0.8,
+                "recipient": 2.0, "account": 2.6, "amount": 1.4, "extra": 1.2, "start_date": 1.25,
+                "paid_date": 1.25}
         weights = [wmap.get(f, 1.0) for f in fields]
         total = sum(weights) or 1
         col_w = [lp_w] + [(usable_w - lp_w) * w / total for w in weights]
+        sum_row = None
+        if "amount" in fields:
+            total_amount = sum(float(r["amount"] or 0) for r in records)
+            unpaid = sum(float(r["amount"] or 0) for r in records
+                         if r["kind"] == "przelew" and not r["paid_date"])
+            row = [Paragraph("", s_cell) for _ in range(len(fields) + 1)]
+            idx = fields.index("amount") + 1
+            row[0] = Paragraph("<b>Razem</b>", s_cell)
+            txt = f"<b>{esc(fmt_amount(total_amount))}</b>"
+            if unpaid:
+                txt += f"<br/>w tym do zapłaty: {esc(fmt_amount(unpaid))}"
+            row[idx] = Paragraph(txt, s_cell)
+            data.append(row)
+            sum_row = len(data) - 1
         tbl = Table(data, colWidths=col_w, repeatRows=1)
         st = [
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2f4f6f")),
@@ -164,6 +207,8 @@ def export_pdf(path: str, records, fields: list[str], *, db=None, title: str = "
                 st.append(("BACKGROUND", (0, i), (-1, i), STATUS_COLORS.get(record_status(r).code, colors.white)))
             elif i % 2 == 0:
                 st.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#f3f5f7")))
+        if sum_row:
+            st.append(("BACKGROUND", (0, sum_row), (-1, sum_row), colors.HexColor("#dfe5ec")))
         tbl.setStyle(TableStyle(st))
         story.append(tbl)
         if include_scans and db is not None:
@@ -174,9 +219,9 @@ def export_pdf(path: str, records, fields: list[str], *, db=None, title: str = "
             if idx:
                 story.append(PageBreak())
             head = r["type"] or KIND_LABELS.get(r["kind"], "")
-            who = r["employee_name"] or r["vehicle_name"] or ""
+            who = r["employee_name"] or r["vehicle_name"] or r["recipient"] or ""
             story.append(Paragraph(esc(f"{head}" + (f" – {who}" if who else "")), s_h2))
-            rows = [[Paragraph(esc(FIELD_LABELS[f]), s_lbl), Paragraph(esc(FIELD_GETTERS[f](r)), s_val)]
+            rows = [[Paragraph(esc(field_label(f, kind or r["kind"])), s_lbl), Paragraph(esc(FIELD_GETTERS[f](r)), s_val)]
                     for f in fields]
             tbl = Table(rows, colWidths=[55 * mm, usable_w - 55 * mm])
             st = [
@@ -214,7 +259,7 @@ def _scan_flowables(db, r, s_h2, s_sub, usable_w, pagesize, pdf_scans, esc, new_
         caption = f"Skan: {att['original_name']}"
         if att["description"]:
             caption += f" – {att['description']}"
-        owner = r["employee_name"] or r["vehicle_name"] or ""
+        owner = r["employee_name"] or r["vehicle_name"] or r["recipient"] or ""
         if ext in IMAGE_EXT:
             try:
                 iw, ih = ImageReader(str(p)).getSize()

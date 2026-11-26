@@ -13,6 +13,8 @@ STATUS_QCOLORS = {
     "ok": QColor("#d4edda"),
     "none": QColor("#e2e3e5"),
     "archived": QColor("#eeeeee"),
+    "open": QColor("#e7f1ff"),
+    "paid": QColor("#eef7ee"),
 }
 
 

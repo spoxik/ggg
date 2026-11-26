@@ -4,7 +4,11 @@ Aplikacja dla Windows do ewidencjonowania:
 
 - **terminów przeglądów pojazdów** (badanie techniczne, OC/AC, tachograf, UDT, serwis…),
 - **terminów badań lekarskich** pracowników (medycyna pracy, badania kierowców, psychotesty, sanepid…),
-- **uprawnień** pracowników z danymi dokumentu (wózki widłowe UDT, suwnice, podesty, SEP, spawanie, prawo jazdy, ADR, BHP…).
+- **uprawnień** pracowników z danymi dokumentu (wózki widłowe UDT, suwnice, podesty, SEP, spawanie, prawo jazdy, ADR, BHP…),
+- **umów pracowników** (rodzaj umowy, numer, stanowisko, wymiar etatu, wynagrodzenie, daty zawarcia / rozpoczęcia / zakończenia),
+- **przelewów do realizacji** (za co, odbiorca, nr konta z kontrolą poprawności, kwota, nr faktury, termin płatności, data przelewu).
+
+Bazę można trzymać w **folderze sieciowym** i używać jej jednocześnie na kilku komputerach.
 
 ## Funkcje
 
@@ -19,6 +23,10 @@ Aplikacja dla Windows do ewidencjonowania:
 | Skany | Dołączanie dowolnej liczby skanów (PDF, JPG, PNG, TIFF…) do wpisu, podgląd, zapis kopii, usuwanie. Pliki kopiowane są do folderu danych programu |
 | Eksport PDF | Wybór wpisów (zaznaczone lub wszystkie po filtrach, np. jednego pracownika), **wybór pól do ujęcia**, układ tabeli zbiorczej lub karty dla każdego uprawnienia, opcjonalnie dołączenie skanów (obrazy wstawiane, PDF-y doklejane na końcu), kolorowanie statusów, orientacja pozioma |
 | Wyszukiwanie i filtry | Tekst, pracownik/pojazd, status, pokazywanie archiwalnych, sortowanie po kolumnach |
+| Umowy | Przypomnienie o końcu umowy, „Nowa umowa / przedłużenie” (start = dzień po końcu poprzedniej), stanowisko podpowiadane z kartoteki, przyciski +1/+3/+6 mies., +1 rok |
+| Przelewy | Statusy: do zapłaty / zbliża się termin / po terminie / zapłacono; „✅ Zapłacone” (wiele naraz), „📋 Kopiuj dane do przelewu” (do wklejenia w bankowości), „Powiel” dla płatności cyklicznych (termin +1 miesiąc), podsumowanie kwot, nr konta podpowiadany po nazwie odbiorcy, skan faktury |
+| Karta pracownika / pojazdu | PDF ze wszystkimi wpisami danej osoby (umowa, badania, uprawnienia) lub pojazdu |
+| Praca w sieci | Wspólna baza dla kilku komputerów, automatyczne odświeżanie zmian z innego komputera (co 15 s), ochrona przed nadpisaniem cudzej edycji, informacja kto i kiedy ostatnio zmienił wpis |
 | Kopia zapasowa | Plik → Kopia zapasowa (ZIP z bazą i skanami) |
 
 ## Instalacja / uruchomienie
@@ -34,8 +42,29 @@ Po wypchnięciu kodu na GitHub, akcja **Build Windows EXE** (zakładka *Actions*
 ### Opcja 3 – uruchomienie bez budowania
 Uruchom `start.bat` (przy pierwszym starcie zainstaluje zależności).
 
+## Wspólna baza na 2 (lub kilku) komputerach
+1. Utwórz folder na serwerze / NAS / jednym z komputerów i udostępnij go w sieci z prawem **odczytu i zapisu**
+   dla użytkowników obu komputerów (np. `\\SERWER\Ewidencja`).
+2. Komputer 1: *Plik → Lokalizacja bazy danych / baza w sieci…* → wskaż folder → **Tak** (skopiuj obecne dane).
+3. Komputer 2: to samo menu → wskaż ten sam folder → program wykryje istniejącą bazę i się z nią połączy.
+4. Program uruchomi się ponownie. Na pasku stanu widać `🌐 Baza sieciowa: …`.
+
+Zasady i ograniczenia:
+- Zmiany z drugiego komputera pojawiają się automatycznie w ciągu ok. 15 s.
+- Jeśli dwie osoby edytują **ten sam wpis** jednocześnie, druga przy zapisie dostanie ostrzeżenie i wybierze,
+  czy nadpisać zmiany.
+- Rozwiązanie (SQLite w udziale sieciowym) jest przeznaczone dla małej liczby stanowisk (2–5) w sieci lokalnej.
+  Nie używaj go przez VPN/Internet ani na dyskach synchronizowanych (OneDrive, Google Drive, Dropbox) – to grozi
+  uszkodzeniem bazy. Przy większej liczbie użytkowników lepszy będzie serwer bazy danych (np. PostgreSQL).
+- Gdy folder sieciowy jest niedostępny przy starcie, program zaproponuje ponowienie, wybór innego folderu
+  lub pracę na bazie lokalnej.
+- Rób regularnie kopie zapasowe (*Plik → Kopia zapasowa*).
+
 ## Gdzie są dane
-- Domyślnie: `%APPDATA%\EwidencjaTerminow` (baza `ewidencja.db` + folder `skany`).
+- Domyślnie: `%APPDATA%\EwidencjaTerminow` (baza `ewidencja.db` + folder `skany`) – lub wskazany folder sieciowy.
+- Ustawienia danego komputera (lokalizacja bazy, zasobnik, częstotliwość przypomnień) są w
+  `%APPDATA%\EwidencjaTerminow\config.json`; ustawienia wspólne (nazwa firmy, domyślne wyprzedzenia) – w bazie.
+- Baza z wersji 1.0 jest aktualizowana automatycznie przy pierwszym uruchomieniu.
 - **Tryb przenośny** (np. pendrive / dysk sieciowy): utwórz pusty plik `portable.txt` obok `EwidencjaTerminow.exe` –
   dane będą zapisywane w podfolderze `dane` obok programu.
 
