@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .config import configured_data_dir
+from .jobs import JOBS_SCHEMA, JobsMixin
 from .kinds import KIND_CONTRACT, KIND_PAYMENT, KINDS
 
 DB_NAME = "ewidencja.db"
@@ -212,7 +213,7 @@ MIGRATIONS = {
 }
 
 
-class Database:
+class Database(JobsMixin):
     def __init__(self, data_dir: Path | str | None = None):
         self.data_dir = Path(data_dir) if data_dir else configured_data_dir()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -227,6 +228,7 @@ class Database:
         self.conn.execute("PRAGMA busy_timeout=20000")
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.executescript(SCHEMA)
+        self.conn.executescript(JOBS_SCHEMA)
         self._migrate()
         self.conn.commit()
         self._data_version = self._read_data_version()

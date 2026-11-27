@@ -157,7 +157,8 @@ def export_pdf(path: str, records, fields: list[str], *, db=None, title: str = "
     doc = SimpleDocTemplate(path, pagesize=pagesize, leftMargin=15 * mm, rightMargin=15 * mm,
                             topMargin=15 * mm, bottomMargin=15 * mm, title=title)
     usable_w = pagesize[0] - 30 * mm
-    story = [Paragraph(esc(title), s_title)]
+    story = logo_flowables(usable_w)
+    story.append(Paragraph(esc(title), s_title))
     sub = f"Stan na dzień {date.today().strftime('%d.%m.%Y')} · liczba pozycji: {len(records)}"
     if company:
         sub = esc(company) + " · " + sub
@@ -242,6 +243,23 @@ def export_pdf(path: str, records, fields: list[str], *, db=None, title: str = "
 
     if pdf_scans:
         _append_pdf_scans(path, pdf_scans)
+
+
+def logo_flowables(usable_w):
+    """Logo firmy w nagłówku dokumentu."""
+    from .config import logo_path
+    p = logo_path()
+    if not p:
+        return []
+    try:
+        iw, ih = ImageReader(str(p)).getSize()
+    except Exception:
+        return []
+    h = 14 * mm
+    w = iw * h / ih
+    img = Image(str(p), width=w, height=h)
+    img.hAlign = "LEFT"
+    return [img, Spacer(1, 3 * mm)]
 
 
 def _scan_flowables(db, r, s_h2, s_sub, usable_w, pagesize, pdf_scans, esc, new_page: bool):

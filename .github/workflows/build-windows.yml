@@ -24,7 +24,7 @@ jobs:
       - name: Build exe
         run: >
           pyinstaller --noconfirm --clean --windowed --onefile
-          --name EwidencjaTerminow --icon assets/icon.ico run.py
+          --name EwidencjaTerminow --icon assets/icon.ico --add-data "assets/logo.png;assets" run.py
       - uses: actions/upload-artifact@v4
         with:
           name: EwidencjaTerminow-windows

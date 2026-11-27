@@ -1,6 +1,10 @@
-# Ewidencja Terminów
+# NOWEL Ewidencja + NOWEL Dziennik (Android)
+
+![Okno główne](docs/screenshots/windows/02_okno_zlecenia.png)
 
 Aplikacja dla Windows do ewidencjonowania:
+
+- **zleceń** – klient (np. Czerniejewo), zestawienie materiałowe (co i w jakiej ilości zużyto), data rozpoczęcia/zakończenia, dziennik prac (ile osób, ile godzin, w które dni), skany faktur, zestawienie PDF,
 
 - **terminów przeglądów pojazdów** (badanie techniczne, OC/AC, tachograf, UDT, serwis…),
 - **terminów badań lekarskich** pracowników (medycyna pracy, badania kierowców, psychotesty, sanepid…),
@@ -28,6 +32,34 @@ Bazę można trzymać w **folderze sieciowym** i używać jej jednocześnie na k
 | Karta pracownika / pojazdu | PDF ze wszystkimi wpisami danej osoby (umowa, badania, uprawnienia) lub pojazdu |
 | Praca w sieci | Wspólna baza dla kilku komputerów, automatyczne odświeżanie zmian z innego komputera (co 15 s), ochrona przed nadpisaniem cudzej edycji, informacja kto i kiedy ostatnio zmienił wpis |
 | Kopia zapasowa | Plik → Kopia zapasowa (ZIP z bazą i skanami) |
+
+## Zlecenia (Windows)
+- Zakładka **🏗 Zlecenia**: lista zleceń z liczbą pozycji, wartością materiałów, dniami pracy i roboczogodzinami.
+- Okno zlecenia: **Materiały** (data, nazwa z podpowiedziami, ilość, j.m., opcjonalnie cena; widok sumy pozycji),
+  **Dziennik prac** (data, pracownicy – wybór z kartoteki, liczba osób × godziny = roboczogodziny; podsumowanie dzienne),
+  **Faktury / skany**.
+- **Zestawienie PDF** z logo firmy: dane klienta i zlecenia, materiały (suma lub szczegółowo, z cenami lub bez),
+  dziennik prac (dziennie lub wszystkie wpisy), opcjonalnie skany faktur.
+- **📥 Import z telefonu** – wczytuje plik z aplikacji NOWEL Dziennik. Dopasowanie po identyfikatorach:
+  ponowny import tego samego pliku nie tworzy duplikatów (zmienione na telefonie wpisy są aktualizowane).
+- **📤 Eksport do telefonu** – lista klientów, otwartych zleceń, pracowników i nazw materiałów do wczytania w telefonie.
+
+## Aplikacja na Androida – NOWEL Dziennik
+Folder `android/` (Kotlin, Jetpack Compose, Android 8.0+). Dane trzymane w pamięci telefonu, działa bez internetu.
+- zlecenia i klienci, dziennik prac (pracownicy, liczba osób, godziny, opis), zużyte materiały (podpowiedzi nazw, j.m.),
+  podsumowanie „Razem zużyto”,
+- **Wyślij na komputer** (e-mail, Dysk Google, WhatsApp…) lub **Zapisz plik eksportu** – całość albo jedno zlecenie,
+- **Importuj z komputera** – plik z programu na Windows (klienci, zlecenia, pracownicy, nazwy materiałów).
+
+Instalacja: pobierz `app-debug.apk` (GitHub → Actions → *Build Android APK* → artefakt `NowelDziennik-android`),
+skopiuj na telefon i otwórz (zezwól na instalację z nieznanych źródeł). Kolejne wersje instalują się jako
+aktualizacja bez utraty danych (stały klucz podpisu w `android/keystore`).
+
+Budowanie lokalne: Android Studio → otwórz folder `android` → *Build APK*, lub `cd android && ./gradlew assembleDebug`.
+Zrzuty ekranu: `./gradlew recordPaparazziDebug`.
+
+## Zrzuty ekranu
+W folderze [`docs/screenshots`](docs/screenshots) – osobno `windows/` i `android/`.
 
 ## Instalacja / uruchomienie
 
@@ -73,3 +105,5 @@ Zasady i ograniczenia:
   prawy przycisk na ikonie → *Zakończ* (lub wyłącz tę opcję w Ustawieniach).
 - Eksport uprawnień jednego pracownika: zakładka *Uprawnienia* → wybierz pracownika w filtrze → *Eksport do PDF*.
 - Polskie znaki w PDF wymagają czcionki Arial/Calibri (standardowo jest w Windows).
+- Logo w nagłówku okna i wydruków: wbudowane logo NOWEL; aby je podmienić, umieść plik `logo.png` w
+  `%APPDATA%\EwidencjaTerminow`.

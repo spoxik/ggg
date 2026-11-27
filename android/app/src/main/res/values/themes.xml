@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Nowel" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FF2F2F2F</item>
+    </style>
+</resources>

@@ -631,12 +631,20 @@ class MainWindow(QMainWindow):
                             (KIND_INSPECTION, KIND_MEDICAL, KIND_PERMIT, KIND_CONTRACT, KIND_PAYMENT)}
         self.employees = PeopleTab(self, vehicles=False)
         self.vehicles = PeopleTab(self, vehicles=True)
+        from .jobs_ui import JobsTab
+        self.jobs = JobsTab(self)
         self.tabs.addTab(self.reminders, "🔔 Przypomnienia")
+        self.tabs.addTab(self.jobs, "🏗 Zlecenia")
         for k, tab in self.record_tabs.items():
             self.tabs.addTab(tab, KINDS[k].tab)
         self.tabs.addTab(self.employees, "👷 Pracownicy")
         self.tabs.addTab(self.vehicles, "🚚 Pojazdy / urządzenia")
-        self.setCentralWidget(self.tabs)
+        central = QWidget()
+        cl = QVBoxLayout(central)
+        cl.setContentsMargins(6, 4, 6, 4)
+        cl.addWidget(self._build_header())
+        cl.addWidget(self.tabs, 1)
+        self.setCentralWidget(central)
         self._build_menu()
         self._build_tray()
 
@@ -663,6 +671,31 @@ class MainWindow(QMainWindow):
         else:
             QTimer.singleShot(3000, self.check_reminders)
 
+    def _build_header(self) -> QWidget:
+        from PySide6.QtGui import QPixmap
+
+        from .config import logo_path
+        w = QWidget()
+        h = QHBoxLayout(w)
+        h.setContentsMargins(4, 2, 4, 2)
+        p = logo_path()
+        if p:
+            logo = QLabel()
+            pm = QPixmap(str(p))
+            logo.setPixmap(pm.scaledToHeight(52, Qt.SmoothTransformation))
+            h.addWidget(logo)
+        title = QLabel(f"<span style='font-size:18px; font-weight:600; color:#2f2f2f'>{APP_NAME}</span><br>"
+                       "<span style='color:#666'>terminy · uprawnienia · umowy · przelewy · zlecenia</span>")
+        title.setTextFormat(Qt.RichText)
+        h.addSpacing(14)
+        h.addWidget(title)
+        h.addStretch(1)
+        company = self.db.get_setting("company")
+        if company:
+            lbl = QLabel(f"<span style='color:#555'>{company}</span>")
+            h.addWidget(lbl)
+        return w
+
     # ---- menu
     def _build_menu(self):
         m = self.menuBar().addMenu("&Plik")
@@ -687,6 +720,9 @@ class MainWindow(QMainWindow):
             a = QAction(KINDS[kind].label + "…", self)
             a.triggered.connect(lambda _=False, t=tab: (self.tabs.setCurrentWidget(t), t.add()))
             m.addAction(a)
+        a = QAction("Zlecenie…", self)
+        a.triggered.connect(lambda: (self.tabs.setCurrentWidget(self.jobs), self.jobs.add()))
+        m.addAction(a)
         m.addSeparator()
         a = QAction("Pracownik…", self)
         a.triggered.connect(self.employees.add)
@@ -706,7 +742,7 @@ class MainWindow(QMainWindow):
         a.triggered.connect(lambda: QMessageBox.about(
             self, APP_NAME,
             f"<b>{APP_NAME}</b> {__version__}<br>Ewidencja terminów przeglądów pojazdów, badań lekarskich, "
-            f"uprawnień, umów pracowników i przelewów.<br><br>Baza danych:<br>{self.db.data_dir}"))
+            f"uprawnień, umów pracowników, przelewów oraz zleceń (materiały, dziennik prac).<br><br>Baza danych:<br>{self.db.data_dir}"))
         m.addAction(a)
 
     def _build_tray(self):
@@ -752,7 +788,7 @@ class MainWindow(QMainWindow):
 
     # ---- logika
     def refresh_all(self):
-        for t in [self.reminders, *self.record_tabs.values(), self.employees, self.vehicles]:
+        for t in [self.reminders, self.jobs, *self.record_tabs.values(), self.employees, self.vehicles]:
             t.reload()
         n = len(self.reminders.rows)
         self.tabs.setTabText(0, f"🔔 Przypomnienia ({n})" if n else "🔔 Przypomnienia")

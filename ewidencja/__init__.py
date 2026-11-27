@@ -1,3 +1,3 @@
 """Ewidencja terminów – przeglądy pojazdów, badania lekarskie, uprawnienia."""
-__version__ = "2.0.0"
-APP_NAME = "Ewidencja Terminów"
+__version__ = "3.0.0"
+APP_NAME = "NOWEL Ewidencja"

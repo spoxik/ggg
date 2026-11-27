@@ -58,3 +58,17 @@ def configured_data_dir(cfg: LocalConfig | None = None) -> Path:
     if cfg.get("data_dir"):
         return Path(cfg.get("data_dir"))
     return local_dir()
+
+
+def resource_path(rel: str) -> Path:
+    """Ścieżka do zasobu (działa również w spakowanym .exe)."""
+    base = Path(getattr(sys, "_MEIPASS", exe_dir()))
+    return base / rel
+
+
+def logo_path() -> Path | None:
+    """Logo firmy: plik 'logo.png' w folderze danych użytkownika ma pierwszeństwo nad wbudowanym."""
+    for p in (local_dir() / "logo.png", resource_path("assets/logo.png")):
+        if p.exists():
+            return p
+    return None

@@ -7,7 +7,7 @@ if not exist .venv (
 call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip
 pip install -r requirements.txt pyinstaller
-pyinstaller --noconfirm --clean --windowed --onefile --name EwidencjaTerminow --icon assets\icon.ico run.py
+pyinstaller --noconfirm --clean --windowed --onefile --name EwidencjaTerminow --icon assets\icon.ico --add-data "assets\logo.png;assets" run.py
 echo.
 echo Gotowe: dist\EwidencjaTerminow.exe
 pause
