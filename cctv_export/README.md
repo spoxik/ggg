@@ -75,6 +75,31 @@ trzeba doinstalowywać). Na Linuksie może być potrzebny pakiet `python3-tk`.
    | `--timeout` | timeout połączenia w sekundach | `8` |
    | `--workers` | liczba równoległych połączeń | `8` |
 
+## Budowanie do .exe (Windows)
+
+Aby odpalać program bez instalowania Pythona, zbuduj plik `.exe`. Są dwa sposoby:
+
+**A. Automatycznie na GitHub (bez własnego Windowsa).**
+Workflow `.github/workflows/build-cctv-exe.yml` buduje `.exe` na windowsowym
+runnerze GitHuba. Uruchom go ręcznie (zakładka *Actions → Build CCTV Export EXE
+→ Run workflow*) albo po prostu wypchnij zmiany w `cctv_export/`. Gotowe pliki
+pobierzesz z artefaktu **CCTV-Export-windows** (a dla tagu `cctv-v*` trafiają do
+Release):
+
+- `CCTV-Export-GUI.exe` — wersja z oknem,
+- `cctv-export.exe` — wersja konsolowa (CLI).
+
+**B. Lokalnie na swoim Windowsie.**
+W folderze `cctv_export` uruchom:
+
+```bat
+build_exe.bat
+```
+
+Skrypt sam utworzy środowisko, zainstaluje zależności i zbuduje oba pliki do
+folderu `dist\`. (Pod spodem używa PyInstallera — Windowsowy `.exe` powstaje
+tylko na Windowsie, nie da się go zbudować na Linuksie/Macu.)
+
 ## Wynik
 
 Plik `kamery.xlsx` z kolumnami:
