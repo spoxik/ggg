@@ -1,0 +1,29 @@
+# Lista rejestratorów, którymi zarządzasz.
+# Skopiuj ten plik do recorders.yaml i uzupełnij własnymi danymi.
+#
+#   host     - adres IP lub nazwa rejestratora w sieci
+#   name     - dowolna etykieta (pojawi się w Excelu)
+#   username - login administratora rejestratora
+#   password - hasło administratora rejestratora
+#   port     - port HTTP (domyślnie 80; dla HTTPS zwykle 443)
+#   https    - true jeśli rejestrator wymaga HTTPS (domyślnie false)
+
+recorders:
+  - name: "Biuro - parter"
+    host: "192.168.1.108"
+    username: "admin"
+    password: "TwojeHaslo1"
+    port: 80
+    https: false
+
+  - name: "Magazyn"
+    host: "192.168.1.109"
+    username: "admin"
+    password: "TwojeHaslo2"
+    port: 80
+
+  - name: "Brama - BCS"
+    host: "10.0.0.50"
+    username: "admin"
+    password: "TwojeHaslo3"
+    port: 80

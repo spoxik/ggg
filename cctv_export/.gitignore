@@ -1,0 +1,5 @@
+# dane wrażliwe - nie commitować
+recorders.yaml
+*.xlsx
+.venv/
+__pycache__/
