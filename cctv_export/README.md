@@ -50,6 +50,22 @@ pip install -r requirements.txt
    python3 cctv_export.py -c recorders.yaml -o kamery.xlsx
    ```
 
+## Wersja graficzna (okno)
+
+Zamiast pliku YAML i wiersza poleceń możesz użyć okienka:
+
+```bash
+python3 cctv_export_gui.py
+```
+
+W oknie dodajesz rejestratory (Dodaj / Edytuj / Usuń), możesz wczytać lub
+zapisać listę do YAML, a przycisk **„Pobierz i eksportuj do Excela"** łączy się
+ze wszystkimi urządzeniami i zapisuje plik `.xlsx` (ścieżkę wybierasz w oknie
+zapisu). Postęp i ewentualne błędy widać na bieżąco w logu.
+
+GUI korzysta z Tkintera, który na Windowsie jest częścią Pythona (nic nie
+trzeba doinstalowywać). Na Linuksie może być potrzebny pakiet `python3-tk`.
+
    Opcje:
 
    | flaga | znaczenie | domyślnie |
@@ -77,6 +93,16 @@ zamaskowane. Program eksportuje to, co urządzenie faktycznie udostępnia:
 na starszych firmware'ach hasła zwykle są widoczne, na nowszych kolumna
 „Hasło” może pozostać pusta. To ograniczenie samych rejestratorów, nie
 programu.
+
+Gdy nowy firmware ukrywa hasło, właściwa droga administratora to nie
+„wyciągać”, tylko **ustawić na znane**:
+
+* NVR → *Kamera → Rejestracja / Remote Device → Edytuj* — wpisz nowe hasło
+  połączenia (stare jest ukryte, ale można je nadpisać);
+* funkcja zbiorczej zmiany hasła kamer w NVR („Modify Device Password”);
+* oficjalny reset utraconego hasła kamery: *Zapomniałeś hasła?* → kod QR +
+  e-mail resetujący lub pytania bezpieczeństwa, ostatecznie fizyczny reset
+  kamery i ponowna inicjalizacja.
 
 ## Bezpieczeństwo pliku
 
