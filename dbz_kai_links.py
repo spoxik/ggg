@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Zbiera linki do pobrania odcinków W WERSJI Z LEKTOREM (Playwright).
+Zbiera linki do pobrania odcinków W WERSJI Z DUBBINGIEM (Playwright).
 
 Co robi:
   1. Otwiera podaną stronę z listą odcinków i zbiera linki do odcinków.
-  2. Na stronie każdego odcinka szuka wersji z lektorem (przycisk / zakładka /
-     wiersz tabeli / opcja listy z napisem "Lektor"), wybiera ją i szuka adresu wideo:
+  2. Na stronie każdego odcinka szuka wersji z dubbingiem (przycisk / zakładka /
+     wiersz tabeli / opcja listy z napisem "Dubbing"), wybiera ją i szuka adresu wideo:
        - ruch sieciowy (odpowiedzi video/* i playlisty .m3u8), także z iframe'ów,
        - <video src> / <source src> we wszystkich ramkach,
        - linki .mp4/.mkv/.m3u8 w kodzie strony,
        - jako zapas: adres odtwarzacza (iframe / atrybut data-*).
-     Odcinki bez wersji z lektorem są pomijane (oznaczone w CSV jako "brak lektora").
+     Odcinki bez wersji z dubbingiem są pomijane (oznaczone w CSV jako "brak dubbing").
   3. Zapisuje wyniki do:
        - linki.txt  -> jeden link na linię (JDownloader, IDM, FDM),
        - linki.csv  -> lista; odcinek; strona odcinka; link; typ źródła.
@@ -25,7 +25,7 @@ Użycie:
     python dbz_kai_links.py --list-file listy.txt     # linki do list z pliku (1 na linię)
     python dbz_kai_links.py                           # bez linku -> zapyta o niego
     python dbz_kai_links.py LINK --limit 3 --show     # test na 3 odcinkach z oknem
-    python dbz_kai_links.py LINK --version dubbing    # inna wersja zamiast lektora
+    python dbz_kai_links.py LINK --version lektor     # inna wersja zamiast dubbingu
     python dbz_kai_links.py LINK --episode-selector "a.episode-link"
 
 Logowanie (po zalogowaniu strona pokazuje więcej odcinków):
@@ -60,9 +60,9 @@ MEDIA_RE = re.compile(
 )
 FILE_RE = re.compile(r"\.(mp4|mkv|webm|avi)(\?|$)", re.I)
 JUNK_RE = re.compile(r"doubleclick|googlesyndication|/ads|preroll|vast", re.I)
-# Nazwy innych wersji językowych - jeśli żadnej nie ma na stronie, a jest "lektor",
-# to domyślnie załadowany odtwarzacz jest wersją z lektorem.
-OTHER_VERSIONS_RE = re.compile(r"napisy|dubbing|oryginał|original|\bsub\b|\beng\b", re.I)
+# Nazwy innych wersji językowych - jeśli żadnej nie ma na stronie, a jest szukana
+# wersja (np. dubbing), to domyślnie załadowany odtwarzacz jest właśnie nią.
+OTHER_VERSIONS_RE = re.compile(r"napisy|lektor|dubbing|oryginał|original|\bsub\b|\beng\b", re.I)
 
 # Przyciski "play" typowych odtwarzaczy.
 PLAY_SELECTORS = [
@@ -89,7 +89,7 @@ JS_VIDEO_SOURCES = r"""
 }
 """
 
-# Dla elementu z napisem "Lektor" wybiera, w co kliknąć, i zbiera adresy z atrybutów
+# Dla elementu z napisem wersji (np. "Dubbing") wybiera, w co kliknąć, i zbiera adresy z atrybutów
 # (np. <tr data-iframe="https://..."> albo <a data-src="...">).
 JS_VERSION_TARGET = r"""
 (el) => {
@@ -193,7 +193,7 @@ def best_link(candidates):
 
 
 def find_version_options(page, version_re):
-    """Elementy (we wszystkich ramkach) z krótkim tekstem pasującym do wersji, np. 'Lektor PL'."""
+    """Elementy (we wszystkich ramkach) z krótkim tekstem pasującym do wersji, np. 'Dubbing PL'."""
     options = []
     for frame in page.frames:
         try:
@@ -276,8 +276,8 @@ def process_episode(page, url, wait_ms, version_re, max_options):
             if players:
                 return ("player", urljoin(url, players[0]))
 
-        # Kliknięcie nic nie zmieniło, a na stronie jest tylko wersja z lektorem
-        # -> to, co było załadowane od początku, jest wersją z lektorem.
+        # Kliknięcie nic nie zmieniło, a na stronie jest tylko szukana wersja
+        # -> to, co było załadowane od początku, jest właśnie nią.
         if only_version:
             best = best_link(clean(base_found))
             if best:
@@ -424,10 +424,10 @@ def main():
     )
     p.add_argument("urls", nargs="*", help="link(i) do strony z listą odcinków")
     p.add_argument("--list-file", help="plik z linkami do list (jeden na linię)")
-    p.add_argument("--version", default="lektor",
-                   help="wersja do zebrania, wyrażenie regularne (domyślnie: lektor)")
+    p.add_argument("--version", default=r"dubbing|\bdub\b",
+                   help="wersja do zebrania, wyrażenie regularne (domyślnie: dubbing; np. lektor, napisy)")
     p.add_argument("--max-options", type=int, default=3,
-                   help="ile odtwarzaczy z lektorem sprawdzić na odcinek (domyślnie 3)")
+                   help="ile odtwarzaczy w danej wersji sprawdzić na odcinek (domyślnie 3)")
     p.add_argument("--episode-selector", help="CSS selektor linków do odcinków")
     p.add_argument("--show", action="store_true", help="pokaż okno przeglądarki")
     p.add_argument("--chrome-path", help="ścieżka do własnego Chrome/Chromium")
@@ -453,6 +453,7 @@ def main():
     if not list_urls:
         raise SystemExit("Nie podano linku do listy.")
     version_re = re.compile(args.version, re.I)
+    version_name = re.split(r"[|\\(]", args.version)[0] or args.version
     wait_ms = int(args.wait * 1000)
 
     rows, links = [], []
@@ -499,15 +500,15 @@ def main():
                     result = None
 
                 if result and result[0] == "brak-wersji":
-                    print(f"    pominięto - brak wersji '{args.version}'")
-                    rows.append([list_url, title, ep_url, "", f"brak {args.version}"])
+                    print(f"    pominięto - brak wersji '{version_name}'")
+                    rows.append([list_url, title, ep_url, "", f"brak {version_name}"])
                 elif result:
                     kind, link = result
                     print(f"    [{kind}] {link}")
                     links.append(link)
                     rows.append([list_url, title, ep_url, link, kind])
                 else:
-                    print("    jest wersja z lektorem, ale nie znaleziono linku")
+                    print("    jest szukana wersja, ale nie znaleziono linku")
                     rows.append([list_url, title, ep_url, "", "nie znaleziono"])
 
         if os.path.exists(args.session) or args.login or args.user or args.manual_login:
