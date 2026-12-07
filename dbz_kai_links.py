@@ -27,10 +27,22 @@ Użycie:
     python dbz_kai_links.py LINK --limit 3 --show     # test na 3 odcinkach z oknem
     python dbz_kai_links.py LINK --version dubbing    # inna wersja zamiast lektora
     python dbz_kai_links.py LINK --episode-selector "a.episode-link"
+
+Logowanie (po zalogowaniu strona pokazuje więcej odcinków):
+    python dbz_kai_links.py LINK --user mojlogin               # hasło poda się po pytaniu
+    python dbz_kai_links.py LINK --user mojlogin --password X
+    python dbz_kai_links.py LINK --login                       # login/hasło: pytanie lub
+                                                               # zmienne NEDDS_USER / NEDDS_PASS
+    python dbz_kai_links.py LINK --manual-login                # logujesz się sam w oknie
+                                                               # (np. gdy jest captcha)
+    Sesja zapisuje się do sesja.json - kolejne uruchomienia są już zalogowane.
+    --relogin wymusza ponowne logowanie, --login-url podaje adres strony logowania.
 """
 
 import argparse
 import csv
+import getpass
+import os
 import re
 from urllib.parse import urljoin, urlparse
 
@@ -277,6 +289,120 @@ def process_episode(page, url, wait_ms, version_re, max_options):
         page.remove_listener("response", on_response)
 
 
+LOGIN_LINK_RE = re.compile(r"zaloguj|logowanie|log\s*in|sign\s*in", re.I)
+LOGGED_IN_RE = re.compile(r"wyloguj|log\s*out|sign\s*out|moje konto|mój profil|my account", re.I)
+USER_FIELD = (
+    "input[type=email], input[name*=user i], input[name*=login i], input[name*=mail i], "
+    "input[name*=nick i], input[id*=user i], input[id*=login i], input[id*=mail i], "
+    "input[type=text], input:not([type])"
+)
+SUBMIT = (
+    "button[type=submit], input[type=submit], button:has-text('Zaloguj'), "
+    "button:has-text('Login'), button:has-text('Log in'), a:has-text('Zaloguj')"
+)
+
+
+def is_logged_in(page):
+    try:
+        return bool(LOGGED_IN_RE.search(page.inner_text("body", timeout=5_000)))
+    except PWError:
+        return False
+
+
+def open_login_form(page, start_url, login_url):
+    """Przechodzi do formularza logowania. Zwraca True, gdy widać pole hasła."""
+    page.goto(login_url or start_url, wait_until="domcontentloaded")
+    pwd = page.locator("input[type=password]").first
+    if pwd.count() and pwd.is_visible():
+        return True
+    if not login_url:
+        # Szukamy linku/przycisku "Zaloguj" na stronie.
+        link = page.get_by_role("link", name=LOGIN_LINK_RE).first
+        if not link.count():
+            link = page.get_by_text(LOGIN_LINK_RE).first
+        if link.count():
+            try:
+                link.click(timeout=5_000)
+                page.wait_for_load_state("domcontentloaded")
+            except PWError:
+                pass
+    try:
+        page.locator("input[type=password]").first.wait_for(state="visible", timeout=10_000)
+        return True
+    except PWTimeout:
+        return False
+
+
+def auto_login(page, start_url, args, user, password):
+    if not open_login_form(page, start_url, args.login_url):
+        print("Nie znaleziono formularza logowania. Podaj --login-url albo użyj --manual-login.")
+        return False
+
+    pwd = page.locator(args.pass_selector or "input[type=password]").first
+    if args.user_selector:
+        usr = page.locator(args.user_selector).first
+    else:
+        # Pole loginu w tym samym formularzu co hasło.
+        form = pwd.locator("xpath=ancestor::form[1]")
+        scope = form if form.count() else page
+        usr = scope.locator(USER_FIELD).filter(visible=True).first
+    usr.fill(user)
+    pwd.fill(password)
+
+    form = pwd.locator("xpath=ancestor::form[1]")
+    btn = (form if form.count() else page).locator(SUBMIT).filter(visible=True).first
+    try:
+        with page.expect_navigation(timeout=15_000):
+            if btn.count():
+                btn.click()
+            else:
+                pwd.press("Enter")
+    except PWTimeout:
+        pass  # logowanie bez przeładowania strony (AJAX)
+    page.wait_for_timeout(2_000)
+
+    pwd_left = page.locator("input[type=password]").first
+    still_form = pwd_left.count() and pwd_left.is_visible()
+    if is_logged_in(page) or not still_form:
+        return True
+    print("Logowanie nie powiodło się (zły login/hasło albo captcha - spróbuj --manual-login).")
+    return False
+
+
+def manual_login(page, start_url, args):
+    open_login_form(page, start_url, args.login_url)
+    input("\n>>> Zaloguj się w oknie przeglądarki, potem naciśnij tu Enter... ")
+    return True
+
+
+def ensure_login(context, page, start_url, args, session_loaded):
+    want = (args.login or args.manual_login or args.user or args.login_url
+            or os.environ.get("NEDDS_USER"))
+    if session_loaded and not args.relogin:
+        page.goto(start_url, wait_until="domcontentloaded")
+        if is_logged_in(page):
+            print(f"Zalogowano z zapisanej sesji ({args.session}).")
+            return
+        if want:
+            print("Zapisana sesja wygasła - loguję ponownie.")
+    if not want:
+        return
+
+    if args.manual_login:
+        ok = manual_login(page, start_url, args)
+    else:
+        user = args.user or os.environ.get("NEDDS_USER") or input("Login: ").strip()
+        password = (args.password or os.environ.get("NEDDS_PASS")
+                    or getpass.getpass("Hasło: "))
+        ok = auto_login(page, start_url, args, user, password)
+
+    if ok:
+        context.storage_state(path=args.session)
+        print(f"Zalogowano. Sesja zapisana do {args.session}.")
+    elif not args.continue_without_login:
+        raise SystemExit("Przerwano. Dodaj --continue-without-login, aby zbierać bez logowania.")
+
+
 def read_list_urls(args):
     urls = list(args.urls)
     if args.list_file:
@@ -307,6 +433,18 @@ def main():
     p.add_argument("--chrome-path", help="ścieżka do własnego Chrome/Chromium")
     p.add_argument("--wait", type=float, default=4, help="sekundy czekania na odtwarzacz")
     p.add_argument("--limit", type=int, default=0, help="przetwórz tylko N odcinków z każdej listy")
+    g = p.add_argument_group("logowanie")
+    g.add_argument("--login", action="store_true", help="zaloguj się (login/hasło z pytania lub zmiennych)")
+    g.add_argument("--user", help="login (lub zmienna NEDDS_USER)")
+    g.add_argument("--password", help="hasło (lub zmienna NEDDS_PASS; bez niego skrypt zapyta)")
+    g.add_argument("--manual-login", action="store_true", help="zaloguj się ręcznie w oknie przeglądarki")
+    g.add_argument("--login-url", help="adres strony logowania (domyślnie szuka linku 'Zaloguj')")
+    g.add_argument("--user-selector", help="CSS selektor pola loginu")
+    g.add_argument("--pass-selector", help="CSS selektor pola hasła")
+    g.add_argument("--session", default="sesja.json", help="plik z zapisaną sesją (domyślnie sesja.json)")
+    g.add_argument("--relogin", action="store_true", help="zignoruj zapisaną sesję i zaloguj ponownie")
+    g.add_argument("--continue-without-login", action="store_true",
+                   help="gdy logowanie się nie uda, zbieraj dalej bez niego")
     p.add_argument("--txt", default="linki.txt")
     p.add_argument("--csv", default="linki.csv")
     args = p.parse_args()
@@ -320,11 +458,13 @@ def main():
     rows, links = [], []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
-            headless=not args.show,
+            headless=not (args.show or args.manual_login),
             executable_path=args.chrome_path,
             args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"],
         )
+        session_loaded = os.path.exists(args.session) and not args.relogin
         context = browser.new_context(
+            storage_state=args.session if session_loaded else None,
             viewport={"width": 1366, "height": 900},
             user_agent=(
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -333,6 +473,7 @@ def main():
         )
         context.set_default_timeout(60_000)
         page = context.new_page()
+        ensure_login(context, page, list_urls[0], args, session_loaded)
         context.on("page", lambda popup: popup.close() if popup != page else None)
 
         for list_url in list_urls:
@@ -369,6 +510,11 @@ def main():
                     print("    jest wersja z lektorem, ale nie znaleziono linku")
                     rows.append([list_url, title, ep_url, "", "nie znaleziono"])
 
+        if os.path.exists(args.session) or args.login or args.user or args.manual_login:
+            try:
+                context.storage_state(path=args.session)  # odśwież ciasteczka sesji
+            except PWError:
+                pass
         browser.close()
 
     with open(args.txt, "w", encoding="utf-8") as f:
