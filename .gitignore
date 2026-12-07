@@ -12,7 +12,5 @@ android/local.properties
 android/.kotlin/
 android/app/src/test/snapshots/
 sesja.json
-*.json.session
 linki.txt
 linki.csv
-__pycache__/
