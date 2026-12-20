@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         M3U/M3U8 Finder (Polon Alfa / WebToLearn)
 // @namespace    local.m3u-finder
-// @version      1.0
+// @version      1.1
 // @description  Wykrywa playlisty .m3u / .m3u8 ladowane przez strone (fetch, XHR, zasoby, DOM, iframe'y) i pokazuje je w panelu z gotowymi komendami yt-dlp / ffmpeg.
-// @match        *://*.polonalfa.pl/*
-// @match        *://polonalfa.pl/*
+// @match        *://*.polon-alfa.com/*
+// @match        *://polon-alfa.com/*
+// @match        *://*.webtolearn.pl/*
+// @match        *://webtolearn.pl/*
 // @match        *://*.webtolearn.com/*
-// @match        *://webtolearn.com/*
+// @match        *://*.mediadelivery.net/*
 // @run-at       document-start
 // @grant        unsafeWindow
 // @grant        GM_setValue
